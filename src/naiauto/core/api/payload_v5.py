@@ -122,7 +122,8 @@ def _reference_pngs(refs: tuple[CharacterReference, ...]) -> list[bytes]:
     """레퍼런스 이미지를 V4.5와 같은 규칙으로 레터박스한 PNG 바이트.
 
     payload(키)와 바이너리 파트(바이트)가 같은 바이트에서 나와야 키가 이미지와 맞는다.
-    결정적인 변환이라 두 번 불러도 같은 바이트가 나온다.
+    결정적인 변환인 데다 `letterbox`가 결과를 캐시하므로, 두 번 불러도 같은 바이트를
+    다시 계산하지 않고 돌려준다.
     """
     return [letterbox(r.image) for r in refs]
 

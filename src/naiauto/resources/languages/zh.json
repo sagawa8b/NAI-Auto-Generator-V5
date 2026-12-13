@@ -1383,6 +1383,7 @@
       "cost": "{} 张参考图 — 每生成一张额外消耗 {} Anlas（Opus 免费生成也会扣除）。",
       "cost_note": "每张参考图消耗 {} Anlas。不能与局部重绘同时使用。",
       "unsupported": "当前模型不支持 Precise Reference（仅限 V5 Full 和 Curated）。",
+      "inpainting": "局部重绘时不应用参考图（V5 暂不支持同时使用）。清除蒙版后会重新应用。",
       "load_failed": "无法加载图片：{}"
     }
   }

@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import math
 from dataclasses import dataclass
@@ -74,6 +75,22 @@ class CostEstimate:
     anlas_per_image: float
     total_percent: float | None
     total_anlas: float | None
+
+
+def with_extra_anlas(estimate: CostEstimate, anlas_per_image: float, count: int) -> CostEstimate:
+    """측정값에 들어 있지 않은 장당 Anlas(예: Precise Reference 장당 5 Anlas)를 더한다.
+
+    측정값은 레퍼런스 없이 돈 배치에서만 저장되므로(메인 창이 거른다), 레퍼런스 비용은
+    표시할 때 이렇게 따로 얹는다. `count`는 `estimate_cost`에 넘긴 매수와 같다.
+    """
+    if anlas_per_image <= 0:
+        return estimate
+    per_image = estimate.anlas_per_image + anlas_per_image
+    return dataclasses.replace(
+        estimate,
+        anlas_per_image=per_image,
+        total_anlas=None if estimate.total_anlas is None else per_image * count,
+    )
 
 
 def _format_amount(percent: float, anlas: float) -> str:

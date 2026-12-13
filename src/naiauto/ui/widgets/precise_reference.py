@@ -5,6 +5,8 @@
 
 i2i 패널처럼 보기 메뉴로 켤 때만 보이고, 꺼져 있으면 이미지를 들고 있어도 요청에
 반영하지 않는다 — 숨은 상태가 조용히 payload(그리고 Anlas)를 바꾸지 않도록.
+인페인팅 중에도 요청에 넣지 않는다 (V5는 아직 함께 쓸 수 없다 — 출시 공지). 그때는
+패널이 그 사실을 문구로 알린다 — 생성을 눌렀다가 서버 쪽 거부로 실패하지 않게.
 """
 
 from __future__ import annotations
@@ -230,6 +232,7 @@ class PreciseReferencePanel(QGroupBox):
         self._entries: list[_Entry] = []
         self._active = False
         self._supported = True
+        self._inpainting = False
         self._wheel_guard: WheelGuard | None = None
 
         layout = QVBoxLayout(self)
@@ -277,13 +280,26 @@ class PreciseReferencePanel(QGroupBox):
         self._refresh()
         self.changed.emit()
 
+    def set_inpainting(self, inpainting: bool) -> None:
+        """i2i 패널이 인페인팅(마스크 있음) 상태인지. 그동안은 레퍼런스를 요청에 넣지 않는다."""
+        if inpainting == self._inpainting:
+            return
+        self._inpainting = inpainting
+        self._refresh()
+        self.changed.emit()
+
+    @property
+    def is_applied(self) -> bool:
+        """지금 들고 있는 레퍼런스가 요청에 들어가는 상태인지 (켜짐 · 지원 모델 · 인페인팅 아님)."""
+        return self._active and self._supported and not self._inpainting
+
     @property
     def rows(self) -> list[ReferenceRow]:
         return [e.row for e in self._entries]
 
     def references(self) -> tuple[CharacterReference, ...]:
-        """요청에 넣을 레퍼런스. 패널이 꺼져 있거나 모델이 지원하지 않으면 비어 있다."""
-        if not (self._active and self._supported):
+        """요청에 넣을 레퍼런스. 패널이 꺼져 있거나, 모델이 지원하지 않거나, 인페인팅 중이면 비어 있다."""
+        if not self.is_applied:
             return ()
         return tuple(
             CharacterReference(
@@ -368,6 +384,8 @@ class PreciseReferencePanel(QGroupBox):
         self.clear_button.setEnabled(count > 0)
         if not self._supported:
             self.cost_label.setText(tr("precise_reference.unsupported"))
+        elif self._inpainting:
+            self.cost_label.setText(tr("precise_reference.inpainting"))
         elif count:
             self.cost_label.setText(tr("precise_reference.cost", count, count * ANLAS_PER_REFERENCE))
         else:

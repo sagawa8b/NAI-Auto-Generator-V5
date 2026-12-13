@@ -65,7 +65,7 @@ from ..core.backup import (
     restore_backup,
     suggested_name,
 )
-from ..core.credit_estimator import CreditEstimator, format_estimate
+from ..core.credit_estimator import CreditEstimator, format_estimate, with_extra_anlas
 from ..core.enhance import apply_enhance, build_enhance_provider, unusable_sources
 from ..core.i18n.manager import I18nManager
 from ..core.llm.prompt_config import DEFAULT_CONFIG_FILENAME as LLM_PROMPTS_FILENAME
@@ -140,7 +140,7 @@ from .widgets.enhance_panel import EnhancePanel
 from .widgets.flow_layout import FlowLayout
 from .widgets.history_strip import HistoryStrip
 from .widgets.image_source import ImageSourceWidget
-from .widgets.precise_reference import PreciseReferencePanel
+from .widgets.precise_reference import ANLAS_PER_REFERENCE, PreciseReferencePanel
 from .widgets.prompt_overlay import PromptOverlay
 from .widgets.prompt_tabs import PromptTabs
 from .widgets.resize_handle import ResizeHandle
@@ -745,6 +745,8 @@ class MainWindow(QMainWindow):
         self.cost_label = QLabel()
         self.cost_label.setStyleSheet("color: gray;")
         self.cost_label.setWordWrap(True)
+        # 레퍼런스 장수가 바뀌면 예상 소모량(장당 5 Anlas)도 바뀐다. cost_label이 생긴 뒤에 잇는다.
+        self.precise_reference.changed.connect(self._refresh_cost_estimate)
         bar_layout.addWidget(self.cost_label)
         # 스크롤 밖이라 휠 사고가 날 일은 없지만, 값 위젯 규칙은 똑같이 적용한다
         guard_wheel(self.generate_group, self._wheel_guard)
@@ -1741,7 +1743,11 @@ class MainWindow(QMainWindow):
 
         생성 크기는 원본 이미지 크기를 따르므로(`target_size`), 패널이 그 사실을 문구로
         알리고 입력란을 비활성화한다.
+
+        인페인팅(마스크 있음)이면 Precise Reference 패널에도 알린다 — V5는 둘을 함께 보낼 수
+        없어, 그동안 패널이 레퍼런스를 요청에서 빼고 이유를 보여 준다.
         """
+        self.precise_reference.set_inpainting(self.image_source.action() == "infill")
         self._refresh_resolution_lock()
 
     def _refresh_resolution_lock(self) -> None:
@@ -2117,6 +2123,9 @@ class MainWindow(QMainWindow):
             self.cost_label.setText(tr("generate.cost_unknown"))
             self.cost_label.setToolTip(tr("generate.cost_unknown_hint"))
             return
+        estimate = with_extra_anlas(
+            estimate, len(self.precise_reference.references()) * ANLAS_PER_REFERENCE, count
+        )
         per_image, total = format_estimate(estimate)
         if total:
             self.cost_label.setText(tr("generate.cost_with_total", per_image, count, total))
@@ -2866,7 +2875,13 @@ class MainWindow(QMainWindow):
                 if notable or event.error is not None:
                     self._notify_finished()
             # M3: Credit Estimator — compute and store batch cost from observations
-            if event.credit_observations and event.completed > 0:
+            # Precise Reference가 든 배치는 저장하지 않는다 — 측정값의 키는 해상도·스텝뿐이라,
+            # 레퍼런스 장당 Anlas가 그 해상도의 "기본 비용"으로 섞여 이후 예상치를 부풀린다.
+            # 레퍼런스 비용은 `_refresh_cost_estimate`가 표시할 때 따로 얹는다.
+            measured_with_refs = self._running_request is not None and bool(
+                self._running_request.character_refs
+            )
+            if event.credit_observations and event.completed > 0 and not measured_with_refs:
                 size = self.target_size()
                 steps = self.steps_spin.value()
                 from ..core.credit_estimator import CreditObservation, images_between

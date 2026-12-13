@@ -1383,6 +1383,7 @@
       "cost": "{} reference(s) — each generated image costs {} extra Anlas (also charged on Opus free generations).",
       "cost_note": "Each reference costs {} Anlas. Cannot be combined with inpainting.",
       "unsupported": "The current model does not support Precise Reference (V5 Full and Curated only).",
+      "inpainting": "References are not applied while inpainting (V5 cannot combine them yet). Clear the mask to apply them again.",
       "load_failed": "Failed to load image: {}"
     }
   }

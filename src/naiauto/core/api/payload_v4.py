@@ -8,6 +8,7 @@ ModelSpec에서 오며, 이 모듈에는 모델명 문자열 스니핑이 없다
 from __future__ import annotations
 
 import base64
+import functools
 import io
 from typing import TYPE_CHECKING
 
@@ -166,14 +167,21 @@ def _apply_character_reference(params: dict, refs: list[CharacterReference]) -> 
     params.pop("skip_cfg_above_sigma", None)
 
 
+@functools.lru_cache(maxsize=8)
 def letterbox(image_bytes: bytes) -> bytes:
-    """이미지를 NAI 캔버스 크기로 레터박싱 (Character Reference용)."""
+    """이미지를 NAI 캔버스 크기로 레터박싱 (Character Reference용).
+
+    투명한 부분은 검은 배경에 합성한다. RGBA뿐 아니라 LA나 투명색이 지정된 팔레트(P) PNG도
+    RGBA를 거쳐 합성한다 — 바로 RGB로 바꾸면 투명 영역이 팔레트에 남은 임의의 색이 된다.
+
+    결과를 캐시한다: V5는 한 요청에서 키(SHA-256)와 바이너리 파트를 만들 때 두 번 부르고,
+    배치는 장마다 다시 부른다. 같은 레퍼런스를 매번 리사이즈·PNG 인코딩하지 않게 한다.
+    입력과 출력이 모두 불변(bytes)이라 캐시가 공유돼도 안전하다.
+    """
     with Image.open(io.BytesIO(image_bytes)) as src:
-        if src.mode == "RGBA":
-            img = Image.new("RGB", src.size, (0, 0, 0))
-            img.paste(src, mask=src)
-        else:
-            img = src.convert("RGB")
+        rgba = src.convert("RGBA")
+    img = Image.new("RGB", rgba.size, (0, 0, 0))
+    img.paste(rgba, mask=rgba)
 
     w, h = img.size
     ratio = w / h
