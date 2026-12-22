@@ -136,7 +136,7 @@ from .scene_queue_dialog import SceneQueueDialog
 from .tag_completer_dropdown import TagCompleterDropdown, TagKnowledgeSource
 from .widgets.character_prompts import CharacterPromptsWidget, CharacterSlot
 from .widgets.collapsible_section import CollapsibleSection, compose_ai_summary
-from .widgets.enhance_panel import EnhancePanel
+from .widgets.enhance_panel import SUPPORTED_SUFFIXES, EnhancePanel
 from .widgets.flow_layout import FlowLayout
 from .widgets.history_strip import HistoryStrip
 from .widgets.image_source import ImageSourceWidget
@@ -2474,25 +2474,42 @@ class MainWindow(QMainWindow):
             self.open_image_info(path)
 
     def eventFilter(self, obj: QObject, event: QEvent) -> bool:  # noqa: N802 (Qt 콜백 이름)
-        """메인 창 안 어디에 이미지를 놓아도 이미지 정보를 연다.
+        """메인 창 안 어디에 이미지를 놓아도 이미지 정보를 연다 (i2i·강화 패널은 예외).
 
         기본 QLineEdit·QComboBox·QPlainTextEdit는 파일 URL을 받으면 경로 문자열을
         그대로 삽입한다 — "정해진 자리"(프롬프트·캐릭터 슬롯)를 벗어나 시드칸·파일명칸
         같은 입력 위젯에 놓으면 텍스트가 붙어 버렸다. 여기서 이미지 드롭을 먼저 가로채
         `open_image_info`로 보내고, 이미지가 아닌 드롭(일반 텍스트)은 원래대로 흘려보낸다.
 
+        i2i·강화 패널 위(안의 입력칸 포함)에 놓은 이미지는 정보를 여는 대신 그 패널의
+        원본으로 불러온다 — `이미지 선택...`으로 고른 것과 같다.
+
         메인 창 위젯 트리에 속한 대상만 다룬다 — 별도 창인 아레나 다이얼로그는 드롭을
         작가 명단으로 쓰는 등 제 나름의 처리를 갖고 있어 건드리면 안 된다.
         """
         if event.type() in (QEvent.Type.DragEnter, QEvent.Type.DragMove, QEvent.Type.Drop):
-            if self._is_own_widget(obj) and self._dropped_image(event) is not None:
-                if event.type() == QEvent.Type.Drop:
-                    event.acceptProposedAction()
-                    self.open_image_info(self._dropped_image(event))
+            if self._is_own_widget(obj):
+                panel = self._source_panel_at(obj)
+                if panel is None:
+                    path = self._dropped_image(event)
                 else:
+                    path = self._dropped_image(event, SUPPORTED_SUFFIXES)
+                if path is not None:
                     event.acceptProposedAction()
-                return True
+                    if event.type() == QEvent.Type.Drop:
+                        if panel is None:
+                            self.open_image_info(path)
+                        else:
+                            panel.load_image(path)
+                    return True
         return super().eventFilter(obj, event)
+
+    def _source_panel_at(self, widget: QWidget) -> ImageSourceWidget | EnhancePanel | None:
+        """`widget`이 속한 원본 이미지 패널(i2i·강화). 그 밖의 자리면 None."""
+        for panel in (self.image_source, self.enhance_panel):
+            if widget is panel or panel.isAncestorOf(widget):
+                return panel
+        return None
 
     def _is_own_widget(self, obj: QObject) -> bool:
         """`obj`가 이 메인 창 자체의 위젯인지 — 별개의 최상위 창은 제외한다.
@@ -2506,13 +2523,13 @@ class MainWindow(QMainWindow):
         return widget is not None and widget.window() is self
 
     @staticmethod
-    def _dropped_image(event) -> str | None:
+    def _dropped_image(event, suffixes: tuple[str, ...] = (".png", ".webp")) -> str | None:
         mime = event.mimeData()
         if mime is None or not mime.hasUrls():
             return None
         for url in mime.urls():
             local = url.toLocalFile()
-            if local and Path(local).suffix.lower() in (".png", ".webp"):
+            if local and Path(local).suffix.lower() in suffixes:
                 return local
         return None
 

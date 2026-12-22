@@ -80,6 +80,10 @@ class EnhancePanel(QGroupBox):
         self._syncing = False  # _refresh가 라디오를 바꿀 때 changed를 되쏘지 않도록
         # i2i 패널과 같은 규칙: 꺼져 있으면 이미지를 들고 있어도 요청에 반영하지 않는다.
         self._active = False
+        # 드롭 자체는 메인 창의 전역 필터가 처리한다 (놓은 이미지를 원본으로 연다). 여기서
+        # 받는다고 해 두어야 패널에 들어올 때 새 DragEnter가 와서, 패널 밖에서는 받지 않는
+        # JPG도 이 위에서는 놓을 수 있다.
+        self.setAcceptDrops(True)
 
         layout = QVBoxLayout(self)
 
