@@ -790,7 +790,13 @@
       "clear": "Clear all",
       "done": "Done",
       "cancel": "Cancel",
-      "hint": "Paint the area to regenerate. Only painted areas change."
+      "hint": "Paint the area to regenerate. Only painted areas change.",
+      "nav_hint": "Mouse wheel: zoom · Middle/right-drag or Space+drag: pan",
+      "zoom": "Zoom:",
+      "zoom_in_tip": "Zoom in (Ctrl++ or mouse wheel)",
+      "zoom_out_tip": "Zoom out (Ctrl+- or mouse wheel)",
+      "zoom_fit": "Fit to window",
+      "zoom_fit_tip": "Show the whole image in the window (Ctrl+0)"
     },
     "logs": {
       "menu": "View Logs",
